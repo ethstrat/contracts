@@ -28,6 +28,9 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     address immutable encumberedHoldings; // Address that holds encumbered ETH (backs open unexercised options)
 
     uint256 public bcf; // Bond Control Factor (scale: SCALE)
+    bool public useBcfPricing = true;
+    uint256 public esEthConversionRate; // esETH per ETH deposited (scale: SCALE)
+    uint256 public stratPremium; // Premium over pricing NAV per STRAT (scale: SCALE)
 
     /// @notice Admin-set NAV floor price (USD notional, scale: 1e18). Bonding prices off max(nav, navFloorPrice),
     ///         so this is a price floor: when live NAV drops below the floor, bonds are priced as if NAV were the
@@ -72,6 +75,7 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     uint256 public constant SCALE = 1e18;
 
     event OwnerChangedBCF(uint256 oldVal, uint256 newVal);
+    event ConversionPricingUpdated(bool useBcfPricing, uint256 esEthConversionRate, uint256 stratPremium);
     event OwnerChangedNavFloorPrice(uint256 oldVal, uint256 newVal);
     event OwnerChangedMaxDebt(uint256 oldVal, uint256 newVal);
     event RendererUpdated(address indexed renderer);
@@ -115,6 +119,8 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     error InvalidExerciseAmount(uint256 amount, uint256 remainingStrike);
     error EncumbranceAlreadyReleased(uint256 tokenId);
     error DebtCeilingExceeded(uint256 newTotalSupply, uint256 maxDebt);
+    error InvalidConversionPricing(uint256 esEthConversionRate, uint256 stratPremium);
+    error InvalidStratReferencePrice();
 
     /**
      * @param _cdtToken The CDT token
@@ -160,6 +166,17 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     function setBCF(uint256 newVal) external onlyOwner {
         emit OwnerChangedBCF(bcf, newVal);
         bcf = newVal;
+    }
+
+    /// @notice Sets pricing for new bonds. Both rates use SCALE and are cleared when BCF is enabled.
+    function setConversionPricing(bool useBcf, uint256 esEthRate, uint256 premium) external onlyOwner {
+        if (!useBcf && esEthRate > SCALE) {
+            revert InvalidConversionPricing(esEthRate, premium);
+        }
+        useBcfPricing = useBcf;
+        esEthConversionRate = useBcf ? 0 : esEthRate;
+        stratPremium = useBcf ? 0 : premium;
+        emit ConversionPricingUpdated(useBcf, esEthConversionRate, stratPremium);
     }
 
     /**
@@ -238,6 +255,9 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
         }
 
         (uint256 conversionAmountStrat_, uint256 conversionAmountEth_) = conversionEntitlements(settlementAmountUsd_);
+        if (!useBcfPricing) {
+            conversionAmountEth_ = msg.value * esEthConversionRate / SCALE;
+        }
 
         // The ETH conversion right is a covered call backed by the ETH actually deposited: cap the ETH
         // entitlement at msg.value so a holder can never convert out more ETH than they put in.
@@ -507,7 +527,7 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     }
 
     /// @notice Returns the STRAT amount the holder is entitled to receive for a given USD notional.
-    /// @dev Scale: 1e18 (STRAT decimals).
+    /// @dev Scale: 1e18 (STRAT decimals). In BCF-off mode the esETH quote uses the implied ETH deposit.
     function conversionEntitlements(uint256 settlementEntitlementUsd_)
         public
         view
@@ -521,9 +541,10 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
         uint256 adjustedCdtSupply = cdtSupply + (settlementEntitlementUsd_ / 2);
 
         // Avoid division by zero; bonding will fail its min-output checks if this returns 0.
-        if (stratTotalSupply == 0 || totalEth == 0) {
+        if (useBcfPricing && (stratTotalSupply == 0 || totalEth == 0)) {
             return (0, 0);
         }
+        if (!useBcfPricing && stratTotalSupply == 0) revert InvalidStratReferencePrice();
 
         // Net Asset Value: gross treasury value (all esETH at the oracle price) minus outstanding CDT
         // debt (each CDT is $1 of notional). Bonding prices off NAV, not GAV. Clamp to 0 if underwater.
@@ -535,12 +556,18 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
         uint256 navForPricing = navUSD > navFloorPrice ? navUSD : navFloorPrice;
 
         // Premium term is USD-denominated; bcf is scaled by SCALE.
-        uint256 premiumUsd = (bcf * adjustedCdtSupply) / SCALE;
+        uint256 premiumUsd = useBcfPricing ? (bcf * adjustedCdtSupply) / SCALE : (navForPricing * stratPremium) / SCALE;
         uint256 numeratorUsd = navForPricing + premiumUsd; // Scale: 1e18 (USD)
 
         // USD-per-unit rates (scaled by 1e18), used to compute amounts from USD notionals.
         uint256 stratConversionRate = (numeratorUsd * SCALE) / stratTotalSupply; // USD per STRAT (1e18)
+        if (!useBcfPricing && stratConversionRate == 0) revert InvalidStratReferencePrice();
         stratAmount = settlementEntitlementUsd_ * SCALE / stratConversionRate;
+
+        if (!useBcfPricing) {
+            ethAmount = settlementEntitlementUsd_ * _ETH_USD_ORACLE_SCALE / ethPriceUSD * esEthConversionRate / SCALE;
+            return (stratAmount, ethAmount);
+        }
 
         uint256 debtInEth = cdtSupply * _ETH_USD_ORACLE_SCALE / ethPriceUSD;
         if (debtInEth >= totalEth) {
