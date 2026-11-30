@@ -701,6 +701,116 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
         assertEq(esETHToken.balanceOf(unencumberedHoldings), unencBefore + entitlementEth - expectedEth);
     }
 
+    // ========= Percentage Conversion Pricing =========
+
+    function testSetConversionPricingRequiresOwnerAndValidRates() public {
+        assertTrue(bonds.useBcfPricing());
+
+        vm.prank(user);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, user));
+        bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+
+        vm.startPrank(owner);
+        vm.expectRevert(
+            abi.encodeWithSelector(EthStrategyConvertibleNote.InvalidConversionPricing.selector, 1e18 + 1, 0.25e18)
+        );
+        bonds.setConversionPricing(false, 1e18 + 1, 0.25e18);
+        assertTrue(bonds.useBcfPricing());
+        bonds.setConversionPricing(false, 0.75e18, type(uint256).max);
+        vm.stopPrank();
+        assertEq(bonds.stratPremium(), type(uint256).max);
+    }
+
+    function testOwnerCanRepriceFutureBonds() public {
+        vm.startPrank(owner);
+        bonds.setConversionPricing(false, 0.8e18, 0.25e18);
+        (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ETH_USD_PRICE);
+        assertEq(stratOut, 40 ether);
+        assertEq(esEthOut, 0.8 ether);
+
+        bonds.setConversionPricing(false, 0.8e18, 0);
+        (stratOut, esEthOut) = bonds.conversionEntitlements(ETH_USD_PRICE);
+        assertEq(stratOut, 50 ether);
+        assertEq(esEthOut, 0.8 ether);
+        vm.stopPrank();
+    }
+
+    function testFuzz_PercentagePricingMintMatchesQuote(uint96 deposit) public {
+        uint256 ethDeposit = bound(uint256(deposit), 1, 100 ether);
+        vm.prank(owner);
+        bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+        (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ethDeposit * ETH_USD_PRICE / 1e18);
+        // $600,000 NAV and 10,000 STRAT put NAV at $60 per STRAT and the strike at $75.
+        assertEq(stratOut, ethDeposit * 40);
+        assertEq(esEthOut, ethDeposit * 3 / 4);
+
+        uint256 tokenId = bonds._tokenIdCounter();
+        uint256 encumberedBefore = esETHToken.balanceOf(encumberedHoldings);
+        vm.prank(user);
+        bonds.bond{value: ethDeposit}(user, stratOut, esEthOut, block.timestamp);
+        assertEq(bonds.conversionEntitlementStrat(tokenId), stratOut);
+        assertEq(bonds.conversionEntitlementEth(tokenId), esEthOut);
+        assertEq(esETHToken.balanceOf(encumberedHoldings) - encumberedBefore, esEthOut);
+        assertEq(cdtToken.balanceOf(user), ethDeposit * ETH_USD_PRICE / 1e18);
+    }
+
+    function testPercentageQuoteUsesNavFloorAndRetainsTermsAfterSwitch() public {
+        vm.startPrank(owner);
+        bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+        (uint256 baselineStrat, uint256 baselineEsEth) = bonds.conversionEntitlements(ETH_USD_PRICE);
+        bonds.setBCF(2e18);
+        (uint256 afterBcfStrat, uint256 afterBcfEsEth) = bonds.conversionEntitlements(ETH_USD_PRICE);
+        assertEq(afterBcfStrat, baselineStrat);
+        assertEq(afterBcfEsEth, baselineEsEth);
+        bonds.setNavFloorPrice(1_000_000e18);
+        vm.stopPrank();
+        ethUsdOracle.setBasePerQuote(1_600e18);
+
+        (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(1_600e18);
+        // The floor raises NAV per STRAT to $100, so the 25% premium puts the strike at $125.
+        assertEq(stratOut, 12.8 ether);
+        assertEq(esEthOut, 0.75 ether);
+
+        uint256 tokenId = bonds._tokenIdCounter();
+        vm.prank(user);
+        bonds.bond{value: 1 ether}(user, stratOut, esEthOut, block.timestamp);
+
+        vm.prank(owner);
+        bonds.setConversionPricing(true, 0, 0);
+        assertTrue(bonds.useBcfPricing());
+        (uint256 bcfStrat, uint256 bcfEsEth) = bonds.conversionEntitlements(1_600e18);
+        assertNotEq(bcfStrat, stratOut);
+        assertNotEq(bcfEsEth, esEthOut);
+
+        assertEq(bonds.conversionEntitlementStrat(tokenId), stratOut);
+        _warpPastTimelock(tokenId);
+        vm.startPrank(user);
+        cdtToken.approve(address(bonds), bonds.amountOwedCdt(tokenId));
+        bonds.convert(tokenId, true);
+        vm.stopPrank();
+        assertEq(esETHToken.balanceOf(user), esEthOut);
+    }
+
+    function testPercentagePricingRequiresPositiveNavOrFloor() public {
+        vm.startPrank(owner);
+        bonds.setConversionPricing(false, 0.75e18, 0);
+        cdtToken.manageMinter(owner, true);
+        cdtToken.mint(other, 1_000_000 ether);
+        vm.stopPrank();
+
+        vm.expectRevert(EthStrategyConvertibleNote.InvalidStratReferencePrice.selector);
+        bonds.conversionEntitlements(ETH_USD_PRICE);
+        vm.prank(user);
+        vm.expectRevert(EthStrategyConvertibleNote.InvalidStratReferencePrice.selector);
+        bonds.bond{value: 1 ether}(user, 0, 0, block.timestamp);
+
+        vm.prank(owner);
+        bonds.setNavFloorPrice(1_000_000e18);
+        (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ETH_USD_PRICE);
+        assertEq(stratOut, 30 ether);
+        assertEq(esEthOut, 0.75 ether);
+    }
+
     // ========= BCF and NAV Pricing Tests =========
 
     /// @notice NAV-based pricing: raising NAV (donating ETH to the treasury without minting matching
