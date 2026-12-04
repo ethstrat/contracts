@@ -711,6 +711,7 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
         bonds.setConversionPricing(false, 0.75e18, 0.25e18);
 
         vm.startPrank(owner);
+        bonds.setNavFloorPrice(1e18);
         vm.expectRevert(
             abi.encodeWithSelector(EthStrategyConvertibleNote.InvalidConversionPricing.selector, 1e18 + 1, 0.25e18)
         );
@@ -723,6 +724,7 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
 
     function testOwnerCanRepriceFutureBonds() public {
         vm.startPrank(owner);
+        bonds.setNavFloorPrice(1e18);
         bonds.setConversionPricing(false, 0.8e18, 0.25e18);
         (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ETH_USD_PRICE);
         assertEq(stratOut, 40 ether);
@@ -737,8 +739,10 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
 
     function testFuzz_PercentagePricingMintMatchesQuote(uint96 deposit) public {
         uint256 ethDeposit = bound(uint256(deposit), 1, 100 ether);
-        vm.prank(owner);
+        vm.startPrank(owner);
+        bonds.setNavFloorPrice(1e18);
         bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+        vm.stopPrank();
         (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ethDeposit * ETH_USD_PRICE / 1e18);
         // $600,000 NAV and 10,000 STRAT put NAV at $60 per STRAT and the strike at $75.
         assertEq(stratOut, ethDeposit * 40);
@@ -756,13 +760,13 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
 
     function testPercentageQuoteUsesNavFloorAndRetainsTermsAfterSwitch() public {
         vm.startPrank(owner);
+        bonds.setNavFloorPrice(1_000_000e18);
         bonds.setConversionPricing(false, 0.75e18, 0.25e18);
         (uint256 baselineStrat, uint256 baselineEsEth) = bonds.conversionEntitlements(ETH_USD_PRICE);
         bonds.setBCF(2e18);
         (uint256 afterBcfStrat, uint256 afterBcfEsEth) = bonds.conversionEntitlements(ETH_USD_PRICE);
         assertEq(afterBcfStrat, baselineStrat);
         assertEq(afterBcfEsEth, baselineEsEth);
-        bonds.setNavFloorPrice(1_000_000e18);
         vm.stopPrank();
         ethUsdOracle.setBasePerQuote(1_600e18);
 
@@ -791,24 +795,38 @@ contract EthStrategyConvertibleNoteTest is Test, EthUsdPriceOracleProvider, Perm
         assertEq(esETHToken.balanceOf(user), esEthOut);
     }
 
-    function testPercentagePricingRequiresPositiveNavOrFloor() public {
+    function testFixedPricingWithFloorQuotesWhenNavIsZero() public {
         vm.startPrank(owner);
+        bonds.setNavFloorPrice(1_000_000e18);
         bonds.setConversionPricing(false, 0.75e18, 0);
         cdtToken.manageMinter(owner, true);
         cdtToken.mint(other, 1_000_000 ether);
         vm.stopPrank();
 
-        vm.expectRevert(EthStrategyConvertibleNote.InvalidStratReferencePrice.selector);
-        bonds.conversionEntitlements(ETH_USD_PRICE);
-        vm.prank(user);
-        vm.expectRevert(EthStrategyConvertibleNote.InvalidStratReferencePrice.selector);
-        bonds.bond{value: 1 ether}(user, 0, 0, block.timestamp);
-
-        vm.prank(owner);
-        bonds.setNavFloorPrice(1_000_000e18);
         (uint256 stratOut, uint256 esEthOut) = bonds.conversionEntitlements(ETH_USD_PRICE);
         assertEq(stratOut, 30 ether);
         assertEq(esEthOut, 0.75 ether);
+    }
+
+    function testFixedPricingRequiresFloor() public {
+        vm.startPrank(owner);
+        vm.expectRevert(EthStrategyConvertibleNote.NavFloorRequired.selector);
+        bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+
+        bonds.setNavFloorPrice(1e18);
+        bonds.setConversionPricing(false, 0.75e18, 0.25e18);
+        vm.expectRevert(EthStrategyConvertibleNote.NavFloorRequired.selector);
+        bonds.setNavFloorPrice(0);
+        vm.stopPrank();
+    }
+
+    function testBcfPricingRejectsRates() public {
+        vm.startPrank(owner);
+        vm.expectRevert(abi.encodeWithSelector(EthStrategyConvertibleNote.BcfPricingTakesNoRates.selector, 1, 0));
+        bonds.setConversionPricing(true, 1, 0);
+        vm.expectRevert(abi.encodeWithSelector(EthStrategyConvertibleNote.BcfPricingTakesNoRates.selector, 0, 1));
+        bonds.setConversionPricing(true, 0, 1);
+        vm.stopPrank();
     }
 
     // ========= BCF and NAV Pricing Tests =========

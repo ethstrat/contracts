@@ -28,9 +28,14 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     address immutable encumberedHoldings; // Address that holds encumbered ETH (backs open unexercised options)
 
     uint256 public bcf; // Bond Control Factor (scale: SCALE)
+    /// @notice True: BCF pricing. False: fixed pricing via `esEthConversionRate` and `stratPremium`.
     bool public useBcfPricing = true;
-    uint256 public esEthConversionRate; // esETH per ETH deposited (scale: SCALE)
-    uint256 public stratPremium; // Premium over pricing NAV per STRAT (scale: SCALE)
+
+    /// @notice esETH per ETH deposited in fixed mode (scale: SCALE, max SCALE). Always 0 in BCF mode.
+    uint256 public esEthConversionRate;
+
+    /// @notice Premium over pricing NAV per STRAT in fixed mode (scale: SCALE). Always 0 in BCF mode.
+    uint256 public stratPremium;
 
     /// @notice Admin-set NAV floor price (USD notional, scale: 1e18). Bonding prices off max(nav, navFloorPrice),
     ///         so this is a price floor: when live NAV drops below the floor, bonds are priced as if NAV were the
@@ -119,8 +124,14 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
     error InvalidExerciseAmount(uint256 amount, uint256 remainingStrike);
     error EncumbranceAlreadyReleased(uint256 tokenId);
     error DebtCeilingExceeded(uint256 newTotalSupply, uint256 maxDebt);
+    /// @notice Fixed-mode `esEthConversionRate` exceeds SCALE.
     error InvalidConversionPricing(uint256 esEthConversionRate, uint256 stratPremium);
+    /// @notice Fixed-mode STRAT reference price is zero (no STRAT supply, or pricing NAV and floor both zero).
     error InvalidStratReferencePrice();
+    /// @notice BCF mode was selected with a nonzero rate or premium.
+    error BcfPricingTakesNoRates(uint256 esEthConversionRate, uint256 stratPremium);
+    /// @notice Fixed mode requires `navFloorPrice` > 0.
+    error NavFloorRequired();
 
     /**
      * @param _cdtToken The CDT token
@@ -168,24 +179,35 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
         bcf = newVal;
     }
 
-    /// @notice Sets pricing for new bonds. Both rates use SCALE and are cleared when BCF is enabled.
+    /// @notice Sets pricing for new bonds.
+    /// @dev    Only the owner. Reverts with {BcfPricingTakesNoRates} if `useBcf` and either rate is nonzero,
+    ///         {NavFloorRequired} if `!useBcf` and `navFloorPrice` is 0, {InvalidConversionPricing} if
+    ///         `!useBcf` and `esEthRate` > SCALE.
+    /// @param useBcf    True for BCF pricing, false for fixed pricing.
+    /// @param esEthRate esETH per ETH deposited (scale: SCALE). Must be 0 when `useBcf`.
+    /// @param premium   Premium over pricing NAV per STRAT (scale: SCALE). Must be 0 when `useBcf`.
     function setConversionPricing(bool useBcf, uint256 esEthRate, uint256 premium) external onlyOwner {
-        if (!useBcf && esEthRate > SCALE) {
-            revert InvalidConversionPricing(esEthRate, premium);
+        if (useBcf) {
+            if (esEthRate != 0 || premium != 0) revert BcfPricingTakesNoRates(esEthRate, premium);
+        } else {
+            if (navFloorPrice == 0) revert NavFloorRequired();
+            if (esEthRate > SCALE) revert InvalidConversionPricing(esEthRate, premium);
         }
         useBcfPricing = useBcf;
-        esEthConversionRate = useBcf ? 0 : esEthRate;
-        stratPremium = useBcf ? 0 : premium;
+        esEthConversionRate = esEthRate;
+        stratPremium = premium;
         emit ConversionPricingUpdated(useBcf, esEthConversionRate, stratPremium);
     }
 
     /**
      * @notice Updates the NAV floor price used when pricing new bonds.
      * @dev    Only the contract owner can call this function. Bonding prices off max(nav, navFloorPrice),
-     *         so a higher floor keeps bonds from being sold too cheaply when live NAV falls. Set to 0 to disable.
+     *         so a higher floor keeps bonds from being sold too cheaply when live NAV falls. Set to 0 to disable;
+     *         reverts with {NavFloorRequired} if 0 while fixed pricing is active.
      * @param newVal The new NAV floor price (USD notional, scale: 1e18).
      */
     function setNavFloorPrice(uint256 newVal) external onlyOwner {
+        if (newVal == 0 && !useBcfPricing) revert NavFloorRequired();
         emit OwnerChangedNavFloorPrice(navFloorPrice, newVal);
         navFloorPrice = newVal;
     }
@@ -528,6 +550,11 @@ contract EthStrategyConvertibleNote is ERC721, Ownable2Step, EthUsdPriceFeedCons
 
     /// @notice Returns the STRAT amount the holder is entitled to receive for a given USD notional.
     /// @dev Scale: 1e18 (STRAT decimals). In BCF-off mode the esETH quote uses the implied ETH deposit.
+    ///      Reverts with {InvalidStratReferencePrice} in fixed mode if STRAT supply is 0 or the STRAT
+    ///      reference price rounds to 0.
+    /// @param settlementEntitlementUsd_ USD notional to convert (scale: 1e18).
+    /// @return stratAmount STRAT entitlement (scale: 1e18).
+    /// @return ethAmount   esETH entitlement (scale: 1e18).
     function conversionEntitlements(uint256 settlementEntitlementUsd_)
         public
         view
