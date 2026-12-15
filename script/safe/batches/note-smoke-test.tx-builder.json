@@ -1,0 +1,103 @@
+{
+  "version": "1.0",
+  "chainId": "1",
+  "createdAt": 1797374924774,
+  "meta": {
+    "name": "Convertible note SMOKE TEST for new note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: maxDebt = CDT supply 8453343415810659014675617 + 10000000000000000000000 (CDT is shared with old note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56, which keeps running untouched), then grant CDT/STRAT/esETH minter. New note keeps constructor defaults otherwise (bcf 1e18, BCF pricing, no esETH approvals, no extra tripwire operators) until the go-live batch.",
+    "description": "Convertible note SMOKE TEST for new note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: maxDebt = CDT supply 8453343415810659014675617 + 10000000000000000000000 (CDT is shared with old note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56, which keeps running untouched), then grant CDT/STRAT/esETH minter. New note keeps constructor defaults otherwise (bcf 1e18, BCF pricing, no esETH approvals, no extra tripwire operators) until the go-live batch.",
+    "txBuilderVersion": "1.18.0",
+    "createdFromSafeAddress": "0xC53CCed6332D06972A7eaEDc64FDF6d4aF5220b8",
+    "createdFromOwnerAddress": "",
+    "checksum": null
+  },
+  "transactions": [
+    {
+      "to": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "uint256",
+            "name": "arg0",
+            "type": "uint256"
+          }
+        ],
+        "name": "setMaxDebt",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "arg0": "8463343415810659014675617"
+      }
+    },
+    {
+      "to": "0xD4598307B5507A2b04d0502FCC9b68bbcA9275F3",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "arg0",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "arg1",
+            "type": "bool"
+          }
+        ],
+        "name": "manageMinter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "arg0": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        "arg1": "true"
+      }
+    },
+    {
+      "to": "0x14cF922aa1512Adfc34409b63e18D391e4a86A2f",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "arg0",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "arg1",
+            "type": "bool"
+          }
+        ],
+        "name": "manageMinter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "arg0": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        "arg1": "true"
+      }
+    },
+    {
+      "to": "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "arg0",
+            "type": "address"
+          }
+        ],
+        "name": "addMinter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "arg0": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5"
+      }
+    }
+  ]
+}
