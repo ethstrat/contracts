@@ -263,6 +263,18 @@ Conversion supports **partial settlement** against the same `tokenId`: balances 
 
 ## Pricing / Entitlement Preview
 
+The note starts in BCF mode, which uses the NAV and BCF formulas below. The owner can switch modes with
+`setConversionPricing(false, esEthConversionRate, stratPremium)`. Both percentages use the BCF scale of `1e18`.
+For example, `0.75e18` reserves 0.75 esETH per ETH deposited, and `0.25e18` sets the STRAT strike 25% above
+`max(live NAV, NAV floor) / STRAT supply`. The esETH rate must be between 0 and `1e18`. The strike and entitlements
+round down with integer division, as in legacy pricing. The ETH/USD oracle still determines the CDT notional and the
+debt ceiling still applies. To change either rate, pass both values to the same setter. `setConversionPricing(true, 0, 0)` restores BCF pricing and
+clears the alternate settings. Changes apply only to new notes.
+
+The USD-based `conversionEntitlements` quote uses the implied ETH deposit for esETH when BCF is off. Issuance
+uses the actual ETH deposited. The alternate mode requires a nonzero STRAT price and supply. A positive NAV
+floor can provide a pricing reference when live NAV is zero.
+
 **US-500: Frontends can preview conversion entitlements from USD notional**
 - **As a** frontend / integrator
 - **I want** a view function to preview STRAT and ETH entitlements for a USD notional
