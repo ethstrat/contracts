@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Main-Safe batch: single-batch GO-LIVE for a new convertible note. Replaces running
-// generate-note-smoke-test.mjs and then generate-note-cutover.mjs as two batches: minter grants, old-note
+// Main-Safe batch: single-batch GO-LIVE for a new convertible note: minter grants, old-note
 // bonding closed, new-note operators/pricing/approvals, real cap last. No smoke cap (it was only a staging step).
 // Usage: node --env-file=.env script/safe/generate-note-golive.mjs --new-note <addr> --max-debt <newCapWei> \
 //   [--old-note <addr, default deploymentAddresses["convertible-note"]>] \
