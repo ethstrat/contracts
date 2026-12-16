@@ -68,7 +68,7 @@ const newGuardian = await ctl.guardian(newNote);
 if (newGuardian === ZeroAddress) console.warn(`!!! WARN: ${newNote} is not registered on TripwireController (not deployed / placeholder?). addOperator would revert.`);
 else assert.equal(newGuardian, SAFE, `guardian(new note) = ${newGuardian}, expected main Safe`);
 // Operators to replicate: candidates that are operators on the old note (controller has no enumeration).
-const candidates = [...new Set(["0x27F60886045Eb16a2464E055d48508F46D93e306", multisigs["tripwire-operator1"], multisigs["tripwire-operator2"]].map(getAddress))];
+const candidates = [...new Set([multisigs["tripwire-operator2"], multisigs["tripwire-operator1"]].map(getAddress))];
 const operators = [];
 for (const o of candidates) if (await ctl.isOperator(oldNote, o) && !(await ctl.isOperator(newNote, o))) operators.push(o);
 console.warn(`old note maxDebt ${await old.maxDebt()} -> 0; new note maxDebt -> ${MAX_DEBT}; CDT supply ${supply}`);
