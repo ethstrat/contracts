@@ -1,0 +1,142 @@
+{
+  "description": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. Existing esETH approvals from the encumbered and treasuryManager Safes to the OLD note must stay (needed for old-note conversions). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 900000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453343415810659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
+  "safeAddress": "0xC53CCed6332D06972A7eaEDc64FDF6d4aF5220b8",
+  "chainId": 1,
+  "transactions": [
+    {
+      "label": "Grant new note CDT minter",
+      "to": "0xD4598307B5507A2b04d0502FCC9b68bbcA9275F3",
+      "contractName": "CdtToken",
+      "signature": "manageMinter(address,bool)",
+      "args": [
+        "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        true
+      ]
+    },
+    {
+      "label": "Grant new note STRAT minter",
+      "to": "0x14cF922aa1512Adfc34409b63e18D391e4a86A2f",
+      "contractName": "StratToken",
+      "signature": "manageMinter(address,bool)",
+      "args": [
+        "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        true
+      ]
+    },
+    {
+      "label": "Grant new note esETH minter",
+      "to": "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
+      "contractName": "esETH",
+      "signature": "addMinter(address)",
+      "args": [
+        "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5"
+      ]
+    },
+    {
+      "label": "Close bonding on OLD note (maxDebt 0 -> bond() reverts DebtCeilingExceeded; conversions unaffected)",
+      "to": "0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56",
+      "contractName": "EthStrategyConvertibleNote",
+      "signature": "setMaxDebt(uint256)",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "label": "Add 0x27F60886045Eb16a2464E055d48508F46D93e306 as TripwireController operator on new note",
+      "to": "0x328aED8F7a01f45A959c187F3cb97eC508064854",
+      "contractName": "TripwireController",
+      "signature": "addOperator(address,address)",
+      "args": [
+        "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        "0x27F60886045Eb16a2464E055d48508F46D93e306"
+      ]
+    },
+    {
+      "label": "Add 0xEfa9f0766638Fc2258e13A0Ce1b9dA522412D6dF as TripwireController operator on new note",
+      "to": "0x328aED8F7a01f45A959c187F3cb97eC508064854",
+      "contractName": "TripwireController",
+      "signature": "addOperator(address,address)",
+      "args": [
+        "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+        "0xEfa9f0766638Fc2258e13A0Ce1b9dA522412D6dF"
+      ]
+    },
+    {
+      "label": "Set new note NAV floor price 900000000000000000000000",
+      "to": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+      "contractName": "EthStrategyConvertibleNote",
+      "signature": "setNavFloorPrice(uint256)",
+      "args": [
+        "900000000000000000000000"
+      ]
+    },
+    {
+      "label": "Set new note fixed pricing (esEthRate 850000000000000000, premium 400000000000000000)",
+      "to": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+      "contractName": "EthStrategyConvertibleNote",
+      "signature": "setConversionPricing(bool,uint256,uint256)",
+      "args": [
+        false,
+        "850000000000000000",
+        "400000000000000000"
+      ]
+    },
+    {
+      "label": "Approve esETH to new note from encumbered Safe",
+      "to": "0x1b005A566983721bc736b57D7D3B1EE028782362",
+      "contractName": "Safe",
+      "signature": "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
+      "args": [
+        "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
+        "0",
+        "0x095ea7b300000000000000000000000073b0968792080e6aad99dc66fd8c0b2f952194e50000000000000000000000000000000000000000000000056bc75e2d63100000",
+        0,
+        "0",
+        "0",
+        "0",
+        "0x0000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000",
+        "0x000000000000000000000000c53cced6332d06972a7eaedc64fdf6d4af5220b8000000000000000000000000000000000000000000000000000000000000000001"
+      ]
+    },
+    {
+      "label": "Approve esETH to new note from treasuryManager Safe",
+      "to": "0xF89f49e21A2Bd1fb24332462cB21dc1378aA25e1",
+      "contractName": "Safe",
+      "signature": "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
+      "args": [
+        "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
+        "0",
+        "0x095ea7b300000000000000000000000073b0968792080e6aad99dc66fd8c0b2f952194e50000000000000000000000000000000000000000000000056bc75e2d63100000",
+        0,
+        "0",
+        "0",
+        "0",
+        "0x0000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000",
+        "0x000000000000000000000000c53cced6332d06972a7eaedc64fdf6d4af5220b8000000000000000000000000000000000000000000000000000000000000000001"
+      ]
+    },
+    {
+      "label": "Open bonding on NEW note: maxDebt 11000000000000000000000000",
+      "to": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
+      "contractName": "EthStrategyConvertibleNote",
+      "signature": "setMaxDebt(uint256)",
+      "args": [
+        "11000000000000000000000000"
+      ]
+    }
+  ],
+  "hashes": {
+    "safeAddress": "0xC53CCed6332D06972A7eaEDc64FDF6d4aF5220b8",
+    "chainId": 1,
+    "safeVersion": "1.4.1",
+    "nonce": 241,
+    "multisendTo": "0x9641d764fc13c8B624c04430C7356C1C7C8102e2",
+    "operation": 1,
+    "innerDataHash": "0x1ffbc11efd4943fb5e64b4c25f1255d197d051868b51022f5f4c26c00282c4e3",
+    "domainSeparatorHash": "0x630a7dd416b2b021666e43a3b8462b769d17e2f2bdbc2a33c25c0b0d81e50826",
+    "messageHash": "0xe80b75cb391d05bb22eeaceb053695aa017095757b5cec81c55db5a887ad5442",
+    "safeTxHash": "0xf528668a203f38748b8a4c7a52bdabe96242425a1746b33d94a429d0d57e93ed"
+  }
+}
