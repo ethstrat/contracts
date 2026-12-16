@@ -1,5 +1,5 @@
 {
-  "description": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66342082049316809815 = 110% of outstanding conversion entitlements (60310983681197099831), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 900000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453343415810659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
+  "description": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66466111919650736122 = 110% of outstanding conversion entitlements (60423738108773396474), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 6000000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453970698950659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
   "safeAddress": "0xC53CCed6332D06972A7eaEDc64FDF6d4aF5220b8",
   "chainId": 1,
   "transactions": [
@@ -42,14 +42,14 @@
       ]
     },
     {
-      "label": "Reduce esETH approval to OLD note from encumbered Safe to 66342082049316809815",
+      "label": "Reduce esETH approval to OLD note from encumbered Safe to 66466111919650736122",
       "to": "0x1b005A566983721bc736b57D7D3B1EE028782362",
       "contractName": "Safe",
       "signature": "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
       "args": [
         "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
         "0",
-        "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa5600000000000000000000000000000000000000000000000398ae6c20e158ec57",
+        "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa560000000000000000000000000000000000000000000000039a6710a36c2387fa",
         0,
         "0",
         "0",
@@ -60,14 +60,14 @@
       ]
     },
     {
-      "label": "Reduce esETH approval to OLD note from treasuryManager Safe to 66342082049316809815",
+      "label": "Reduce esETH approval to OLD note from treasuryManager Safe to 66466111919650736122",
       "to": "0xF89f49e21A2Bd1fb24332462cB21dc1378aA25e1",
       "contractName": "Safe",
       "signature": "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
       "args": [
         "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
         "0",
-        "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa5600000000000000000000000000000000000000000000000398ae6c20e158ec57",
+        "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa560000000000000000000000000000000000000000000000039a6710a36c2387fa",
         0,
         "0",
         "0",
@@ -98,12 +98,12 @@
       ]
     },
     {
-      "label": "Set new note NAV floor price 900000000000000000000000",
+      "label": "Set new note NAV floor price 6000000000000000000000000",
       "to": "0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5",
       "contractName": "EthStrategyConvertibleNote",
       "signature": "setNavFloorPrice(uint256)",
       "args": [
-        "900000000000000000000000"
+        "6000000000000000000000000"
       ]
     },
     {
@@ -170,9 +170,9 @@
     "nonce": 241,
     "multisendTo": "0x9641d764fc13c8B624c04430C7356C1C7C8102e2",
     "operation": 1,
-    "innerDataHash": "0x288843e4445ed7ed1edd3baeee209b1bc604fb9315ea2a6fb4bfd6058be988bf",
+    "innerDataHash": "0xa2277ecc7cf6873108c4c9dfe835c0f77f86e2d3e2a8369f671a13a02077ce2e",
     "domainSeparatorHash": "0x630a7dd416b2b021666e43a3b8462b769d17e2f2bdbc2a33c25c0b0d81e50826",
-    "messageHash": "0xb252c44dd85a6fea0658b4fba4cfe9eb3c1b37aedfea4b07e7b803460f9c4f2b",
-    "safeTxHash": "0x3f79551879f0385a2d048f7e7dc54982824ce3e7a0d91e59bcac1b6f8b4fa441"
+    "messageHash": "0xc260f0fddb1e8e6fbbb5957f504f4d25a09878d88131b8e23b93bc2afda26410",
+    "safeTxHash": "0x72ee354f6597dc588823e2db5c097293d924094528f50d4a7c36aa9e6bc830ba"
   }
 }

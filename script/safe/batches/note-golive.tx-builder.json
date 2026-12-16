@@ -1,10 +1,10 @@
 {
   "version": "1.0",
   "chainId": "1",
-  "createdAt": 1797404340187,
+  "createdAt": 1797462594016,
   "meta": {
-    "name": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66342082049316809815 = 110% of outstanding conversion entitlements (60310983681197099831), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 900000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453343415810659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
-    "description": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66342082049316809815 = 110% of outstanding conversion entitlements (60310983681197099831), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 900000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453343415810659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
+    "name": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66466111919650736122 = 110% of outstanding conversion entitlements (60423738108773396474), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 6000000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453970698950659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
+    "description": "Convertible note single-batch go-live (replaces the separate smoke-test and cutover batches). NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 gets CDT/STRAT/esETH minter first. OLD note 0x3B4eC3deCfEC8E2260be01018f6fE04741A8aa56: setMaxDebt(0) closes new bonding (only bond() checks maxDebt); convert/convertPartial/redeemCdtForUsdNotional on existing notes keep working. Old note keeps its CDT/STRAT/esETH minter roles and is NOT tripped: conversions burn CDT (burnFrom) and mint STRAT, so revoking would break existing holders. esETH approvals from the encumbered and treasuryManager Safes to the OLD note are reduced to 66466111919650736122 = 110% of outstanding conversion entitlements (60423738108773396474), enough for all existing positions. NEW note 0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5: 2 tripwire operator(s) copied from old note, navFloor 6000000000000000000000000 then fixed pricing (esEthRate 850000000000000000, stratPremium 400000000000000000; BCF unused), esETH approvals from encumbered (100000000000000000000) and treasuryManager (100000000000000000000) Safes, then maxDebt 11000000000000000000000000 last (CDT supply at generation 8453970698950659014675617). Deploy the dApp with NEXT_PUBLIC_LONG_BONDS_ADDRESS=0x73b0968792080e6aAd99Dc66Fd8c0B2f952194e5 when this executes: the old note rejects new bonds from then on.",
     "txBuilderVersion": "1.18.0",
     "createdFromSafeAddress": "0xC53CCed6332D06972A7eaEDc64FDF6d4aF5220b8",
     "createdFromOwnerAddress": "",
@@ -162,7 +162,7 @@
       "contractInputsValues": {
         "arg0": "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
         "arg1": "0",
-        "arg2": "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa5600000000000000000000000000000000000000000000000398ae6c20e158ec57",
+        "arg2": "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa560000000000000000000000000000000000000000000000039a6710a36c2387fa",
         "arg3": "0",
         "arg4": "0",
         "arg5": "0",
@@ -235,7 +235,7 @@
       "contractInputsValues": {
         "arg0": "0xE7A2F9b5fE8a3bb067c15ad08644d96b9dfDf9cb",
         "arg1": "0",
-        "arg2": "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa5600000000000000000000000000000000000000000000000398ae6c20e158ec57",
+        "arg2": "0x095ea7b30000000000000000000000003b4ec3decfec8e2260be01018f6fe04741a8aa560000000000000000000000000000000000000000000000039a6710a36c2387fa",
         "arg3": "0",
         "arg4": "0",
         "arg5": "0",
@@ -311,7 +311,7 @@
         "payable": false
       },
       "contractInputsValues": {
-        "arg0": "900000000000000000000000"
+        "arg0": "6000000000000000000000000"
       }
     },
     {
