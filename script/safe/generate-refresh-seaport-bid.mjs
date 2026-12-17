@@ -11,6 +11,7 @@
 //   [--no-expiry]      endTime = 2^256-1 (overrides --end/--days)
 //   [--start <unix>]   default: latest block time rounded up to the next full hour
 //   [--cancel-old]     also Seaport.cancel the old order (it is expired, so optional)
+//   [--nonce <n>]      main Safe nonce for the hashes, default on-chain nonce (use go-live nonce + 1 to queue after it)
 // Writes batches/refresh-seaport-bid.json (+ .tx-builder.json) and refresh-seaport-bid.seaport-order.json.
 // Imported (e.g. to append into another main-Safe batch): runs with defaults, writes nothing, exports
 // { transactions, order, orderHash, counter, ask, SEAPORT }.
@@ -28,7 +29,7 @@ const { values: a } = parseArgs({
     args: isMain ? undefined : [],
     options: {
         usds: { type: "string" }, price: { type: "string", default: "0.70" }, days: { type: "string" }, end: { type: "string", default: "1806537599" },
-        "no-expiry": { type: "boolean" }, start: { type: "string" }, "cancel-old": { type: "boolean" },
+        "no-expiry": { type: "boolean" }, start: { type: "string" }, "cancel-old": { type: "boolean" }, nonce: { type: "string" },
     },
 });
 if (!process.env.RPC_URL) throw new Error("set RPC_URL (node --env-file=.env)");
@@ -117,10 +118,11 @@ if (isMain) {
     const batch = {
         description: `Refresh CDT buyback: validate a new Seaport bid from the redemption Safe, offer ${formatUnits(usds, 18)} USDS for ${formatUnits(ask, 18)} CDT ($${a.price}/CDT), PARTIAL_OPEN, ${fmtT(start)} to ${fmtT(end)}`
             + (allowance < usds ? `, approve Seaport for ${formatUnits(usds, 18)} USDS` : "") + (a["cancel-old"] ? `, cancel old order ${OLD.orderHash}` : "")
-            + `. Seaport order for sellers: ${orderFile} (orderHash ${orderHash}).`,
+            + `. Seaport order for sellers: ${orderFile} (orderHash ${orderHash}).`
+            + (a.nonce !== undefined ? ` Main Safe nonce ${a.nonce}: execute only AFTER the go-live batch (nonce ${BigInt(a.nonce) - 1n}); if go-live is regenerated at another nonce, rerun this with --nonce <go-live nonce + 1>.` : ""),
         safeAddress: SAFE, chainId: 1, transactions,
     };
-    batch.hashes = await computeHashes(batch, { rpcUrl: process.env.RPC_URL });
+    batch.hashes = await computeHashes(batch, { rpcUrl: process.env.RPC_URL, nonce: a.nonce === undefined ? undefined : BigInt(a.nonce) });
     writeFileSync(out, JSON.stringify(batch, null, 2) + "\n");
     writeFileSync(orderFile, JSON.stringify({ orderHash, seaport: SEAPORT, fill: "fulfillAdvancedOrder with denominator 1000000000", components: { ...order, counter } }, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
 
