@@ -12,15 +12,20 @@
 //   [--start <unix>]   default: latest block time rounded up to the next full hour
 //   [--cancel-old]     also Seaport.cancel the old order (it is expired, so optional)
 // Writes batches/refresh-seaport-bid.json (+ .tx-builder.json) and refresh-seaport-bid.seaport-order.json.
+// Imported (e.g. to append into another main-Safe batch): runs with defaults, writes nothing, exports
+// { transactions, order, orderHash, counter, ask, SEAPORT }.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { Interface, JsonRpcProvider, Contract, ZeroAddress, ZeroHash, MaxUint256, parseUnits, formatUnits } from "ethers";
 import { computeHashes, printHashes } from "./lib/safe-hash.mjs";
 
+const isMain = import.meta.url === pathToFileURL(process.argv[1]).href;
 const { values: a } = parseArgs({
+    args: isMain ? undefined : [],
     options: {
         usds: { type: "string" }, price: { type: "string", default: "0.70" }, days: { type: "string" }, end: { type: "string", default: "1806537599" },
         "no-expiry": { type: "boolean" }, start: { type: "string" }, "cancel-old": { type: "boolean" },
@@ -32,7 +37,8 @@ const provider = new JsonRpcProvider(process.env.RPC_URL);
 const ROOT = "script/deployments/1/config/";
 const J = (f) => JSON.parse(readFileSync(f, "utf8"));
 const dep = J(ROOT + "deploymentAddresses.json"), ext = J(ROOT + "externalAddresses.json"), { multisigs } = J(ROOT + "internalAddresses.json").protocol;
-const SAFE = multisigs.main, RED = multisigs.redemption, CDT = dep.cdt, USDS = ext["sky-money"].USDS, SEAPORT = ext.opensea.seaport;
+export const SEAPORT = ext.opensea.seaport;
+const SAFE = multisigs.main, RED = multisigs.redemption, CDT = dep.cdt, USDS = ext["sky-money"].USDS;
 const OLD = J("script/safe/batches/golive-monday.seaport-order.json");
 const GRID = 10n ** 9n; // partial-fill grid: offer and ask are multiples, so any n/1e9 fill is exact
 
@@ -49,7 +55,7 @@ const safeC = new Contract(RED, ["function getOwners() view returns (address[])"
 assert.deepEqual([...(await safeC.getOwners())], [SAFE], "redemption Safe owners != [main Safe]");
 assert.equal(await safeC.getThreshold(), 1n, "redemption Safe threshold != 1");
 const now = BigInt((await provider.getBlock("latest")).timestamp);
-const counter = await seaport.getCounter(RED);
+export const counter = await seaport.getCounter(RED);
 const oldC = OLD.components;
 const oldOffer = BigInt(oldC.offer[0].startAmount);
 const st = await seaport.getOrderStatus(OLD.orderHash);
@@ -66,7 +72,7 @@ assert.ok(usds > 0n && usds % GRID === 0n, `--usds ${usds} must be > 0 and a mul
 const priceWei = parseUnits(a.price, 18); // USD per CDT, 18 dp
 assert.ok(priceWei > 0n, "--price must be > 0");
 // ceil to grid (same as the old order: 150000/0.7 -> 214285.714285715): bidder never pays above --price
-const ask = ((usds * 10n ** 18n + priceWei - 1n) / priceWei + GRID - 1n) / GRID * GRID;
+export const ask = ((usds * 10n ** 18n + priceWei - 1n) / priceWei + GRID - 1n) / GRID * GRID;
 assert.ok((ask * priceWei) / 10n ** 18n >= usds && ((ask - GRID) * priceWei) / 10n ** 18n < usds, "price*CDT != usds within one grid step");
 const start = a.start !== undefined ? BigInt(a.start) : ((now / 3600n) + 1n) * 3600n;
 const end = a["no-expiry"] ? MaxUint256 : a.days !== undefined ? start + BigInt(a.days) * 86400n : BigInt(a.end);
@@ -74,14 +80,14 @@ assert.ok(start > now, `start ${start} <= now ${now}`);
 assert.ok(end > start, `end ${end} <= start ${start}`);
 assert.ok(usds <= balance, `redemption Safe USDS balance ${balance} < offered ${usds}`);
 
-const order = {
+export const order = {
     offerer: RED, zone: ZeroAddress,
     offer: [{ itemType: 1, token: USDS, identifierOrCriteria: 0n, startAmount: usds, endAmount: usds }],
     consideration: [{ itemType: 1, token: CDT, identifierOrCriteria: 0n, startAmount: ask, endAmount: ask, recipient: RED }],
     orderType: 1, // PARTIAL_OPEN
     startTime: start, endTime: end, zoneHash: ZeroHash, salt: BigInt("0x" + randomBytes(32).toString("hex")), conduitKey: ZeroHash,
 };
-const orderHash = await seaport.getOrderHash({ ...order, counter });
+export const orderHash = await seaport.getOrderHash({ ...order, counter });
 const tuple = (o, last) => [o.offerer, o.zone, o.offer.map(Object.values), o.consideration.map(Object.values), o.orderType, o.startTime, o.endTime, o.zoneHash, o.salt, o.conduitKey, last];
 const fmtT = (t) => (t === MaxUint256 ? "never (2^256-1)" : new Date(Number(t) * 1000).toISOString());
 
@@ -93,7 +99,7 @@ const via = (label, to, signature, args) => {
     return { label: `redemption Safe: ${label}`, to: RED, contractName: "Safe", signature: "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)", args: str([to, 0n, data, 0, 0n, 0n, 0n, ZeroAddress, ZeroAddress, ownerSig]) };
 };
 const ITEMS = "(uint8,address,uint256,uint256,uint256)[],(uint8,address,uint256,uint256,uint256,address)[],uint8,uint256,uint256,bytes32,uint256,bytes32,uint256";
-const transactions = [];
+export const transactions = [];
 if (a["cancel-old"]) {
     const o = { ...oldC, offer: oldC.offer.map((i) => ({ ...i })), consideration: oldC.consideration.map((i) => ({ ...i })) };
     transactions.push(via(`Seaport.cancel old order ${OLD.orderHash}`, SEAPORT, `cancel((address,address,${ITEMS})[])`, [[tuple(o, oldC.counter)]]));
@@ -105,23 +111,25 @@ for (const t of transactions) { // calldata round-trip
     assert.equal(i.encodeFunctionData(n, i.decodeFunctionData(n, d)), d);
 }
 
-const out = "script/safe/batches/refresh-seaport-bid.json";
-const orderFile = out.replace(/\.json$/, ".seaport-order.json");
-const batch = {
-    description: `Refresh CDT buyback: validate a new Seaport bid from the redemption Safe, offer ${formatUnits(usds, 18)} USDS for ${formatUnits(ask, 18)} CDT ($${a.price}/CDT), PARTIAL_OPEN, ${fmtT(start)} to ${fmtT(end)}`
-        + (allowance < usds ? `, approve Seaport for ${formatUnits(usds, 18)} USDS` : "") + (a["cancel-old"] ? `, cancel old order ${OLD.orderHash}` : "")
-        + `. Seaport order for sellers: ${orderFile} (orderHash ${orderHash}).`,
-    safeAddress: SAFE, chainId: 1, transactions,
-};
-batch.hashes = await computeHashes(batch, { rpcUrl: process.env.RPC_URL });
-writeFileSync(out, JSON.stringify(batch, null, 2) + "\n");
-writeFileSync(orderFile, JSON.stringify({ orderHash, seaport: SEAPORT, fill: "fulfillAdvancedOrder with denominator 1000000000", components: { ...order, counter } }, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
+if (isMain) {
+    const out = "script/safe/batches/refresh-seaport-bid.json";
+    const orderFile = out.replace(/\.json$/, ".seaport-order.json");
+    const batch = {
+        description: `Refresh CDT buyback: validate a new Seaport bid from the redemption Safe, offer ${formatUnits(usds, 18)} USDS for ${formatUnits(ask, 18)} CDT ($${a.price}/CDT), PARTIAL_OPEN, ${fmtT(start)} to ${fmtT(end)}`
+            + (allowance < usds ? `, approve Seaport for ${formatUnits(usds, 18)} USDS` : "") + (a["cancel-old"] ? `, cancel old order ${OLD.orderHash}` : "")
+            + `. Seaport order for sellers: ${orderFile} (orderHash ${orderHash}).`,
+        safeAddress: SAFE, chainId: 1, transactions,
+    };
+    batch.hashes = await computeHashes(batch, { rpcUrl: process.env.RPC_URL });
+    writeFileSync(out, JSON.stringify(batch, null, 2) + "\n");
+    writeFileSync(orderFile, JSON.stringify({ orderHash, seaport: SEAPORT, fill: "fulfillAdvancedOrder with denominator 1000000000", components: { ...order, counter } }, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
 
-console.log(`new order ${orderHash}: offer ${formatUnits(usds, 18)} USDS (${usds}) for ${formatUnits(ask, 18)} CDT (${ask}) at $${a.price}, counter ${counter}`);
-console.log(`window: ${fmtT(start)} -> ${fmtT(end)}`);
-console.log(`redemption Safe USDS balance ${formatUnits(balance, 18)} (${balance >= usds ? "OK" : "INSUFFICIENT"}), allowance ${formatUnits(allowance, 18)} (${allowance >= usds ? "OK, no approve" : "approve added"})`);
-transactions.forEach((t, i) => console.log(`${i + 1}. ${t.label}`));
-console.log(`wrote ${out} and ${orderFile}`);
-printHashes(batch.hashes);
-const r = spawnSync("node", ["script/safe/export-tx-builder.mjs", out], { stdio: "inherit" });
-if (r.status) process.exit(r.status);
+    console.log(`new order ${orderHash}: offer ${formatUnits(usds, 18)} USDS (${usds}) for ${formatUnits(ask, 18)} CDT (${ask}) at $${a.price}, counter ${counter}`);
+    console.log(`window: ${fmtT(start)} -> ${fmtT(end)}`);
+    console.log(`redemption Safe USDS balance ${formatUnits(balance, 18)} (${balance >= usds ? "OK" : "INSUFFICIENT"}), allowance ${formatUnits(allowance, 18)} (${allowance >= usds ? "OK, no approve" : "approve added"})`);
+    transactions.forEach((t, i) => console.log(`${i + 1}. ${t.label}`));
+    console.log(`wrote ${out} and ${orderFile}`);
+    printHashes(batch.hashes);
+    const r = spawnSync("node", ["script/safe/export-tx-builder.mjs", out], { stdio: "inherit" });
+    if (r.status) process.exit(r.status);
+}
